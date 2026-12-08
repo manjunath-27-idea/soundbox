@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Soundbox</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Soundbox UPI Voice Alerts</string>
+    <string name="onboarding_subtitle">Announce incoming UPI payments aloud — fully offline, local only.</string>
+    <string name="perm_notification_access">Notification Access</string>
+    <string name="perm_notification_access_desc">Lets Soundbox read incoming UPI payment notifications.</string>
+    <string name="perm_battery">Battery Optimization</string>
+    <string name="perm_battery_desc">Exempt Soundbox from battery restrictions so voice alerts work in the background.</string>
+    <string name="perm_post_notifications">Post Notifications</string>
+    <string name="perm_post_notifications_desc">Required on Android 13+ to show the active soundbox foreground alert.</string>
+    <string name="perm_autostart">Background Auto-Start</string>
+    <string name="perm_autostart_desc">Guide to keep Soundbox alive on Vivo, iQOO, Xiaomi, Realme and Samsung devices.</string>
+    <string name="status_granted">Granted</string>
+    <string name="status_action_needed">Action Needed</string>
+    <string name="btn_grant_notification_access">Open Notification Access Settings</string>
+    <string name="btn_request_battery_exemption">Request Battery Exemption</string>
+    <string name="btn_request_post_notifications">Enable Post Notifications</string>
+    <string name="btn_show_autostart_guide">Show Background Guide</string>
+    <string name="btn_continue_to_app">Continue to Soundbox</string>
+
+    <!-- Home -->
+    <string name="home_soundbox_active">SOUNDBOX ACTIVE</string>
+    <string name="home_soundbox_paused">PAUSED</string>
+    <string name="btn_pause_soundbox">Pause Soundbox</string>
+    <string name="btn_resume_soundbox">Resume Soundbox</string>
+    <string name="today_collection">Today\'s Collection</string>
+    <string name="this_week">This Week</string>
+    <string name="this_month">This Month</string>
+    <string name="payments">payments</string>
+    <string name="btn_test_voice_alert">Test Voice Alert</string>
+    <string name="btn_replay_last">Replay Last</string>
+    <string name="recent_payments">Recent Payments</string>
+    <string name="no_payments_yet">No payments received yet</string>
+    <string name="test_alert_simulated">Simulated ₹100 payment from PhonePe</string>
+    <string name="replay_last_playing">Replaying last payment&hellip;</string>
+    <string name="replay_none">No payment to replay yet</string>
+
+    <!-- History -->
+    <string name="history_title">Payment History</string>
+    <string name="filter_today">Today</string>
+    <string name="filter_7d">7 Days</string>
+    <string name="filter_30d">30 Days</string>
+    <string name="filter_all">All</string>
+    <string name="hint_search_sender_amount">Search sender or amount&hellip;</string>
+    <string name="btn_export_csv">Export CSV</string>
+    <string name="exporting_csv">Exporting history&hellip;</string>
+    <string name="csv_exported">History exported to Downloads</string>
+    <string name="csv_export_failed">CSV export failed</string>
+    <string name="disclaimer_footer">Totals reflect recorded device notifications only, not your bank passbook.</string>
+    <string name="delete_entry">Delete</string>
+    <string name="confirm_delete">Delete this payment record?</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Voice &amp; App Settings</string>
+    <string name="pref_language">Language</string>
+    <string name="pref_language_desc">Voice announcement language</string>
+    <string name="pref_announce_mode">Announcement Format</string>
+    <string name="pref_announce_mode_desc">Short: amount only · Detailed: amount + app + sender</string>
+    <string name="mode_short">Short</string>
+    <string name="mode_detailed">Detailed</string>
+    <string name="pref_volume">Soundbox Volume Boost</string>
+    <string name="pref_volume_desc">Boost speaker volume while announcing</string>
+    <string name="pref_speech_rate">Speech Speed</string>
+    <string name="pref_pitch">Pitch</string>
+    <string name="pref_chime">Pre-Alert Chime</string>
+    <string name="pref_chime_desc">Play a bell chime before each announcement</string>
+    <string name="pref_keep_awake">Keep Screen Awake (Counter Mode)</string>
+    <string name="pref_keep_awake_desc">Keep the screen on at the checkout counter</string>
+    <string name="pref_upi_apps">Supported UPI Apps</string>
+    <string name="pref_upi_apps_desc">Enable/disable which UPI apps are monitored</string>
+    <string name="btn_voice_preview">Preview Voice</string>
+    <string name="theme_dark">Dark Theme</string>
+    <string name="theme_light">Light Theme</string>
+
+    <!-- UPI app names -->
+    <string name="app_gpay">Google Pay</string>
+    <string name="app_gpay_business">GPay Business</string>
+    <string name="app_phonepe">PhonePe</string>
+    <string name="app_phonepe_business">PhonePe Business</string>
+    <string name="app_paytm">Paytm</string>
+    <string name="app_paytm_business">Paytm Business</string>
+    <string name="app_bhim">BHIM UPI</string>
+    <string name="app_amazon_pay">Amazon Pay</string>
+    <string name="app_navi">Navi</string>
+    <string name="app_whatsapp">WhatsApp</string>
+    <string name="app_cred">CRED</string>
+    <string name="app_super_money">Super.money</string>
+
+    <!-- TTS phrases -->
+    <string name="tts_received_short_en">Received Rupees %1$.2f</string>
+    <string name="tts_received_detailed_en">Received Rupees %1$.2f from %2$s via %3$s</string>
+    <string name="tts_rupees">Rupees</string>
+
+    <string name="permission_rationale">Soundbox needs Notification Access to announce UPI payments.</string>
+    <string name="settings_open">Open Settings</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+</resources>
