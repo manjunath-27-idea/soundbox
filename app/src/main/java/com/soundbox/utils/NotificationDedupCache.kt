@@ -37,7 +37,7 @@ object NotificationDedupCache {
     fun cleanup() {
         val now = System.currentTimeMillis()
         cache.keys.forEach { key ->
-            val ts = cache[key] ?: continue
+            val ts = cache[key] ?: return@forEach
             if (now - ts > TTL_MS) {
                 cache.remove(key)
             }

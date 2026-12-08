@@ -1,37 +1,64 @@
 package com.soundbox.ui.home
 
-import androidx.lifecycle.collectAsStateWithLifecycle
-import androidx.compose.animation.Animatable
-import androidx.compose.animation.animateFloatAsState
-import androidx.compose.animation.infiniteRepeatable
-import androidx.compose.animation.tween
-import androidx.compose.animation.RepeatMode
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import com.soundbox.R
 import com.soundbox.data.local.PaymentEntity
 import com.soundbox.di.ServiceLocator
 import com.soundbox.prefs.SettingsStore
-import com.soundbox.ui.Navigation.Screen
-import com.soundbox.ui.theme.*
+import com.soundbox.ui.Screen
+import com.soundbox.ui.theme.upiColorFor
 import com.soundbox.ui.viewmodel.HomeViewModel
 import com.soundbox.utils.ParsedPayment
 import com.soundbox.utils.VoiceAnnouncerManager
@@ -41,9 +68,8 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HomeScreen(navController: androidx.navigation.NavHostController) {
+fun HomeScreen(navController: NavHostController) {
     val viewModel: HomeViewModel = viewModel()
-    val context = LocalContext.current
     val voice = ServiceLocator.voiceAnnouncer
 
     val isPaused by viewModel.soundboxPaused.collectAsStateWithLifecycle()
@@ -54,13 +80,17 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
     val recentPayments by viewModel.recentPayments.collectAsStateWithLifecycle()
 
     // Animated pulse indicator for the soundbox status.
-    val pulse by animateFloatAsState(
-        targetValue = if (isPaused) 0f else 1f,
+    val infiniteTransition = rememberInfiniteTransition(label = "soundbox_pulse")
+    val animatedPulse by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1400),
-            repeatMode = RepeatMode.REVERSE
-        )
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_value"
     )
+    val pulse = if (isPaused) 0f else animatedPulse
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         // ---------- Top bar ----------
@@ -74,6 +104,13 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.weight(1f))
+            IconButton(onClick = { navController.navigate(Screen.History.route) }) {
+                Icon(
+                    imageVector = Icons.Default.History,
+                    contentDescription = "History",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
             IconButton(onClick = { navController.navigate(Screen.Settings.route) }) {
                 Icon(
                     imageVector = Icons.Default.Settings,
@@ -83,7 +120,7 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // ---------- Master soundbox status card ----------
         SoundboxStatusCard(
@@ -100,7 +137,7 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         CollectionSummaryRow(
             todayAmount = todayTotal,
@@ -109,7 +146,7 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
             monthAmount = monthTotal
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // ---------- Quick actions ----------
         QuickActionBar(
@@ -123,7 +160,7 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
             }
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // ---------- Recent payments feed ----------
         Row(
@@ -145,10 +182,10 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
         Spacer(modifier = Modifier.height(8.dp))
 
         if (recentPayments.isEmpty()) {
-            EmptyPayments()
+            EmptyPayments(modifier = Modifier.weight(1f).fillMaxWidth())
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(recentPayments, key = { it.id }) { payment ->
@@ -174,7 +211,11 @@ fun HomeScreen(navController: androidx.navigation.NavHostController) {
 /** Applies the current user settings to the TTS engine before speaking. */
 private fun VoiceAnnouncerManager.applySettingsFrom(settings: SettingsStore) {
     this.language = Locale.forLanguageTag(settings.language)
-    this.announceMode = if (settings.announceModeShort) AnnounceMode.SHORT else AnnounceMode.DETAILED
+    this.announceMode = if (settings.announceModeShort) {
+        VoiceAnnouncerManager.AnnounceMode.SHORT
+    } else {
+        VoiceAnnouncerManager.AnnounceMode.DETAILED
+    }
     this.speechRate = settings.speechRate
     this.pitch = settings.pitch
     this.volumeBoostEnabled = settings.volumeBoostEnabled
@@ -198,24 +239,24 @@ private fun SoundboxStatusCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
-        elevation = 4.dp
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 // Animated pulse dot.
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(28.dp)
+                        .scale(1f + 0.15f * pulse)
+                        .alpha(0.6f + 0.4f * pulse)
                         .clip(CircleShape)
                         .background(
                             if (active) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        .alpha(0.6f + 0.4f * pulse)
-                        .then(Modifier.scale(1f + 0.15f * pulse))
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.titleLarge.copy(
@@ -231,16 +272,17 @@ private fun SoundboxStatusCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                FilledTonalButton(
-                    onClick = onToggle,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = if (active) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text(buttonText)
-                }
+            }
+            FilledTonalButton(
+                onClick = onToggle,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = if (active) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.primary,
+                    contentColor = Color.White
+                )
+            ) {
+                Text(buttonText)
             }
         }
     }
@@ -262,22 +304,23 @@ private fun CollectionSummaryRow(
             title = stringResource(R.string.today_collection),
             amount = "₹${moneyFormat.format(todayAmount)}",
             subtitle = "$todayCount ${stringResource(R.string.payments)}",
-            color = MaterialTheme.colorScheme.primary
-        ) {
-            // hero card gets extra width via weight
-        }
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
         SummaryCard(
             title = stringResource(R.string.this_week),
             amount = "₹${moneyFormat.format(weekAmount)}",
             subtitle = stringResource(R.string.payments),
-            color = Color(0xFF6366F1)
-        ) {}
+            color = Color(0xFF6366F1),
+            modifier = Modifier.weight(1f)
+        )
         SummaryCard(
             title = stringResource(R.string.this_month),
             amount = "₹${moneyFormat.format(monthAmount)}",
             subtitle = stringResource(R.string.payments),
-            color = MaterialTheme.colorScheme.secondary
-        ) {}
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -286,29 +329,37 @@ private fun SummaryCard(
     title: String,
     amount: String,
     subtitle: String,
-    color: Color
+    color: Color,
+    modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .weight(1f)
-            .padding(4.dp)
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(text = title, style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = amount, style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold
-            ), color = color)
-            Text(text = subtitle, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = amount,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -321,13 +372,16 @@ private fun QuickActionBar(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ExpandedButton(onClick = onTest) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = Icons.Default.Mic, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.btn_test_voice_alert))
-            }
+        Button(
+            onClick = onTest,
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Mic,
+                contentDescription = null
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.btn_test_voice_alert))
         }
         OutlinedButton(onClick = onReplayLast) {
             Text(stringResource(R.string.btn_replay_last))
@@ -336,14 +390,18 @@ private fun QuickActionBar(
 }
 
 @Composable
-private fun EmptyPayments() {
+private fun EmptyPayments(modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(imageVector = Icons.Default.ReceiptLong, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+        Icon(
+            imageVector = Icons.Default.ReceiptLong,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+        )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.no_payments_yet),
@@ -364,51 +422,58 @@ private fun PaymentRow(
     val sender = payment.senderName ?: "Unknown sender"
     val appColor = upiColorFor(payment.packageName)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clickable { onReplay() },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(appColor.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onReplay() }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(appColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = payment.appName.take(1).uppercase(Locale.getDefault()),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = appColor
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = sender,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${payment.appName} · $time",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Text(
-                text = payment.appName.take(1).uppercase(Locale.getDefault()),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = appColor
+                text = amountText,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary
             )
+            Spacer(modifier = Modifier.width(8.dp))
+            IconButton(onClick = onReplay) {
+                Icon(
+                    imageVector = Icons.Default.VolumeUp,
+                    contentDescription = "Replay payment",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = sender,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-            Text(
-                text = "${payment.appName} · $time",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-        Text(
-            text = amountText,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        IconButton(onClick = onReplay) {
-            Icon(
-                imageVector = Icons.Default.VolumeUp,
-                contentDescription = "Replay payment",
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
+        HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
     }
-    Divider(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 }

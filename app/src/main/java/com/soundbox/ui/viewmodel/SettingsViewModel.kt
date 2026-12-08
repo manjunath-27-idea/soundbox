@@ -29,39 +29,39 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     var language: String
         get() = SettingsStore.language
-        set(value) = SettingsStore.language = value
+        set(value) { SettingsStore.language = value }
 
     var announceModeShort: Boolean
         get() = SettingsStore.announceModeShort
-        set(value) = SettingsStore.announceModeShort = value
+        set(value) { SettingsStore.announceModeShort = value }
 
     var volumeBoostEnabled: Boolean
         get() = SettingsStore.volumeBoostEnabled
-        set(value) = SettingsStore.volumeBoostEnabled = value
+        set(value) { SettingsStore.volumeBoostEnabled = value }
 
     var volumePercent: Float
         get() = SettingsStore.volumePercent
-        set(value) = SettingsStore.volumePercent = value
+        set(value) { SettingsStore.volumePercent = value }
 
     var speechRate: Float
         get() = SettingsStore.speechRate
-        set(value) = SettingsStore.speechRate = value
+        set(value) { SettingsStore.speechRate = value }
 
     var pitch: Float
         get() = SettingsStore.pitch
-        set(value) = SettingsStore.pitch = value
+        set(value) { SettingsStore.pitch = value }
 
     var preAlertChime: Boolean
         get() = SettingsStore.preAlertChime
-        set(value) = SettingsStore.preAlertChime = value
+        set(value) { SettingsStore.preAlertChime = value }
 
     var keepScreenAwake: Boolean
         get() = SettingsStore.keepScreenAwake
-        set(value) = SettingsStore.keepScreenAwake = value
+        set(value) { SettingsStore.keepScreenAwake = value }
 
     var themeDark: Boolean
         get() = SettingsStore.themeDark
-        set(value) = SettingsStore.themeDark = value
+        set(value) { SettingsStore.themeDark = value }
 
     fun isUpiEnabled(packageName: String): Boolean = SettingsStore.isPackageEnabled(packageName)
 
@@ -72,17 +72,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun previewVoice(localeTag: String) {
-        val voice = ServiceLocator.voiceAnnouncer
-        val saved = voice.language
-        voice.language = Locale.forLanguageTag(localeTag)
-        val phrase = when (localeTag) {
-            "hi-IN" -> "यह एक आवाज पूर्वावलोकन है। साउंडबॉक्स सही ढंग से काम कर रहा है।"
-            "te-IN" -> "ਇਹ ਇੱਕ ਅਵਾਜ਼ ਪਰਖ ਹੈ। ਸਾਉਂਡਬਾਕਸ ਸਹੀ ਤਰ੍ਹਾਂ ਕੰਮ ਕਰ ਰਿਹਾ ਹੈ।"
-            "ta-IN" -> "இது ஒரு ஒலி மு� wcześniej." // fallback; TTS will attempt
-            else -> "This is a voice preview. Soundbox is working correctly."
-        }
-        voice.speak(phrase)
-        voice.language = saved
+        ServiceLocator.voiceAnnouncer.preview(Locale.forLanguageTag(localeTag))
     }
 
     data class LanguageOption(val name: String, val tag: String)

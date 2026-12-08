@@ -4,10 +4,10 @@ import android.content.Context
 import com.soundbox.data.local.PaymentRepository
 import com.soundbox.data.local.SoundboxDatabase
 import com.soundbox.utils.VoiceAnnouncerManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.newSingleThreadContext
 
 /**
  * Lightweight service locator. Keeps the graph explicit without annotation processing,
@@ -15,6 +15,8 @@ import kotlinx.coroutines.newSingleThreadContext
  */
 object ServiceLocator {
     private lateinit var application: Context
+    @Volatile private var _repository: PaymentRepository? = null
+    @Volatile private var _voiceAnnouncer: VoiceAnnouncerManager? = null
 
     fun init(context: Context) {
         application = context.applicationContext
@@ -24,15 +26,20 @@ object ServiceLocator {
         get() = SoundboxDatabase.getDatabase(application)
 
     val repository: PaymentRepository
-        get() = PaymentRepository(database.paymentDao())
+        get() = _repository ?: synchronized(this) {
+            _repository ?: PaymentRepository(database.paymentDao()).also { _repository = it }
+        }
 
     val voiceAnnouncer: VoiceAnnouncerManager
-        get() = VoiceAnnouncerManager(application)
+        get() = _voiceAnnouncer ?: synchronized(this) {
+            _voiceAnnouncer ?: VoiceAnnouncerManager(application).also { _voiceAnnouncer = it }
+        }
 
-    val bgDispatcher = newSingleThreadContext("soundbox-db")
+    val bgDispatcher: CoroutineDispatcher = Dispatchers.IO
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun shutdown() {
-        bgDispatcher.close()
+        _voiceAnnouncer?.shutdown()
+        _voiceAnnouncer = null
     }
 }

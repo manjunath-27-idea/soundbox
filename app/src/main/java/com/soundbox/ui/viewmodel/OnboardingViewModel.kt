@@ -31,17 +31,30 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
         UpiNotificationListenerService.openNotificationListenerSettings(context)
 
     fun requestBatteryExemption(context: Context) {
-        val intent = android.content.Intent(
-            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-        ).apply {
-            data = android.net.Uri.parse("package:${context.packageName}")
-            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+        try {
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            ).apply {
+                data = android.net.Uri.parse("package:${context.packageName}")
+                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                val fallback = android.content.Intent(
+                    android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                ).apply {
+                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                context.startActivity(fallback)
+            } catch (_: Exception) {
+            }
         }
-        context.startActivity(intent)
     }
 
-    fun requestPostNotifications(activity: androidx.activity.ComponentActivity,
-                                 launcher: androidx.activity.result.contract.ActivityResultContracts.RequestPermissionLauncher) {
-        launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    fun requestPostNotifications(launcher: androidx.activity.result.ActivityResultLauncher<String>) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }

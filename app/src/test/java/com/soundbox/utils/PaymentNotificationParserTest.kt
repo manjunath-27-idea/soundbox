@@ -199,7 +199,7 @@ class PaymentNotificationParserTest {
     }
 
     private fun amountOf(text: String): Double {
-        val data = NotificationData("com.phonepe.app", "t", text, "", 0)
+        val data = NotificationData("com.phonepe.app", "t", "Received $text", "", 0)
         return PaymentNotificationParser.parse(data)!!.amount
     }
 }

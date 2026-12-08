@@ -1,9 +1,11 @@
 package com.soundbox.receiver
 
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.soundbox.di.ServiceLocator
+import com.soundbox.prefs.SettingsStore
 import com.soundbox.service.UpiNotificationListenerService
 
 /**
@@ -14,10 +16,14 @@ class BootCompletedReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action
-        if (action != "android.intent.action.BOOT_COMPLETED" &&
-            action != "android.intent.action.MY_PACKAGE_REPLACED") {
+        if (action != Intent.ACTION_BOOT_COMPLETED &&
+            action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             return
         }
+
+        // Ensure DI and preferences are initialised for any in-process consumers.
+        SettingsStore.init(context.applicationContext)
+        ServiceLocator.init(context.applicationContext)
 
         // Re-verify service binding.
         val listenerBound = UpiNotificationListenerService.isListenerEnabled(context)
@@ -35,8 +41,5 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 // Ignore — listener state is what matters.
             }
         }
-
-        // Ensure DI is initialised for any in-process consumers.
-        ServiceLocator.init(context.applicationContext)
     }
 }

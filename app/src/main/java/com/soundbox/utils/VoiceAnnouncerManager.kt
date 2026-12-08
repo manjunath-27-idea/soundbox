@@ -1,6 +1,5 @@
 package com.soundbox.utils
 
-import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -8,8 +7,10 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import androidx.core.os.LocaleCompat
-import java.util.*
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -17,12 +18,14 @@ import kotlin.concurrent.thread
  * Multilingual TTS voice announcer with sequential queuing, pre-alert chime,
  * audio-focus, auto volume boost and partial wake-lock.
  *
- * Announcements are offered to a single coroutine [Channel] so rapid back-to-back
+ * Announcements are queued sequentially so rapid back-to-back
  * customer payments never overlap or cut each other off.
  */
-class VoiceAnnouncerManager(private val context: Context) {
+class VoiceAnnouncerManager(context: Context) {
 
     enum class AnnounceMode { SHORT, DETAILED }
+
+    private data class QueuedUtterance(val text: String, val locale: Locale?)
 
     /** Current user-configurable speech settings. */
     var language: Locale = Locale.forLanguageTag("en-IN")
@@ -41,7 +44,7 @@ class VoiceAnnouncerManager(private val context: Context) {
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
 
-    private val announcementChannel = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    private val announcementChannel = LinkedBlockingQueue<QueuedUtterance>()
     private val queueLock = Any()
     private var processingQueue = false
 
@@ -50,15 +53,12 @@ class VoiceAnnouncerManager(private val context: Context) {
     private var boostInProgress = false
     @Volatile private var currentUtteranceId: String? = null
 
-    private val ttsInitLatch = java.util.concurrent.CountDownLatch(1)
+    private val ttsInitLatch = CountDownLatch(1)
 
     init {
         val ttsInstance = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             ttsInitLatch.countDown()
-            if (status != TextToSpeech.SUCCESS) {
-                // TTS engine unavailable — announcements will silently no-op.
-            }
         }
         tts = ttsInstance
         ttsInstance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -66,6 +66,7 @@ class VoiceAnnouncerManager(private val context: Context) {
             override fun onDone(utteranceId: String?) {
                 onUtteranceFinished(utteranceId)
             }
+            @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 onUtteranceFinished(utteranceId)
             }
@@ -73,10 +74,9 @@ class VoiceAnnouncerManager(private val context: Context) {
     }
 
     /** Queue an announcement to be spoken sequentially. */
-    fun speak(text: String) {
-        if (!ttsReady) return
+    fun speak(text: String, overrideLocale: Locale? = null) {
         synchronized(queueLock) {
-            announcementChannel.offer(text)
+            announcementChannel.offer(QueuedUtterance(text, overrideLocale))
             if (!processingQueue) {
                 processingQueue = true
                 thread(isDaemon = true, name = "soundbox-tts-queue") {
@@ -88,10 +88,17 @@ class VoiceAnnouncerManager(private val context: Context) {
 
     private fun processQueue() {
         try {
-            while (true) {
-                val text = announcementChannel.poll(2, TimeUnit.SECONDS) ?: break
-                speakNow(text)
+            ttsInitLatch.await(2, TimeUnit.SECONDS)
+            if (!ttsReady) {
+                announcementChannel.clear()
+                return
             }
+            while (true) {
+                val item = announcementChannel.poll(2, TimeUnit.SECONDS) ?: break
+                speakNow(item.text, item.locale ?: language)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         } finally {
             synchronized(queueLock) {
                 processingQueue = false
@@ -99,7 +106,7 @@ class VoiceAnnouncerManager(private val context: Context) {
         }
     }
 
-    private fun speakNow(text: String) {
+    private fun speakNow(text: String, locale: Locale) {
         // 1. Pre-alert chime
         if (preAlertChime) playChime()
 
@@ -118,7 +125,7 @@ class VoiceAnnouncerManager(private val context: Context) {
         val params = Bundle().apply {
             putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
         }
-        applySpeechSettings()
+        applySpeechSettings(locale)
         tts?.speak(text, TextToSpeech.QUEUE_ADD, params, utteranceId)
         // UtteranceProgressListener.onDone/onError restores volume/wake-lock/focus.
     }
@@ -133,17 +140,23 @@ class VoiceAnnouncerManager(private val context: Context) {
     }
 
     private fun playChime() {
+        var tone: ToneGenerator? = null
         try {
             // Crisp synthesized notification bell via ToneGenerator.
-            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).use { tone ->
-                tone.startTone(ToneGenerator.TONE_CDMA_ABBR_ALERT, 180)
-                Thread.sleep(190)
-            }
+            tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
+            tone.startTone(ToneGenerator.TONE_CDMA_ABBR_ALERT, 180)
+            Thread.sleep(190)
         } catch (_: Exception) {
             // Chime is non-critical; continue to TTS.
+        } finally {
+            try {
+                tone?.release()
+            } catch (_: Exception) {
+            }
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun requestAudioFocus() {
         val changeListener = AudioManager.OnAudioFocusChangeListener { _ ->
             // Ducking handled by the system; no UI reaction needed.
@@ -155,34 +168,52 @@ class VoiceAnnouncerManager(private val context: Context) {
         )
     }
 
+    @Suppress("DEPRECATION")
     private fun abandonAudioFocus() {
         audioManager.abandonAudioFocus(null)
     }
 
     private fun boostVolume() {
-        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
-        val target = (max * soundboxVolumePercent).coerceIn(0f, max).toInt()
-        originalMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-        boostInProgress = true
+        try {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
+            val target = (max * soundboxVolumePercent).coerceIn(0f, max).toInt()
+            originalMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+            boostInProgress = true
+        } catch (_: SecurityException) {
+            // Do Not Disturb or OEM policy prevented volume change; continue speaking.
+        }
     }
 
     private fun restoreVolume() {
         if (originalMusicVolume >= 0) {
-            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, originalMusicVolume, 0)
+            try {
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, originalMusicVolume, 0)
+            } catch (_: SecurityException) {
+            }
             originalMusicVolume = -1
         }
         boostInProgress = false
     }
 
     private fun acquireWakeLock() {
-        wakeLock?.release()
-        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Soundbox:TTS")
-        wakeLock?.let { it.acquire(5000) } // auto-release after 5s as a safety net
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+            wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Soundbox:TTS")
+            wakeLock?.acquire(5000L) // auto-release after 5s as a safety net
+        } catch (_: Exception) {
+        }
     }
 
     private fun releaseWakeLock() {
-        wakeLock?.release()
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (_: Exception) {
+        }
         wakeLock = null
     }
 
@@ -192,9 +223,9 @@ class VoiceAnnouncerManager(private val context: Context) {
         abandonAudioFocus()
     }
 
-    private fun applySpeechSettings() {
+    private fun applySpeechSettings(locale: Locale) {
         tts?.let {
-            it.setLanguage(language)
+            it.setLanguage(locale)
             it.setSpeechRate(speechRate.coerceIn(0.75f, 1.5f))
             it.setPitch(pitch)
         }
@@ -208,7 +239,7 @@ class VoiceAnnouncerManager(private val context: Context) {
         val sender = parsed.senderName ?: ""
         val app = parsed.appName ?: ""
 
-        return when (language.languageTag) {
+        return when (language.toLanguageTag()) {
             "hi-IN" -> when (announceMode) {
                 AnnounceMode.SHORT -> "$amountText रुपये प्राप्त हुए"
                 AnnounceMode.DETAILED -> if (sender.isNotBlank() && app.isNotBlank()) {
@@ -232,9 +263,9 @@ class VoiceAnnouncerManager(private val context: Context) {
             "ta-IN" -> when (announceMode) {
                 AnnounceMode.SHORT -> "$amountText ரூபாய் வந்தது"
                 AnnounceMode.DETAILED -> if (sender.isNotBlank() && app.isNotBlank()) {
-                    "$amountText ரூபாய் $sender வíram $app ಮೂಲಕ வந்தது"
+                    "$amountText ரூபாய் $sender இடமிருந்து $app மூலம் வந்தது"
                 } else if (sender.isNotBlank()) {
-                    "$amountText ரூபாய் $sender నుండి வந்தது"
+                    "$amountText ரூபாய் $sender இடமிருந்து வந்தது"
                 } else {
                     "$amountText ரூபாய் வந்தது"
                 }
@@ -244,7 +275,7 @@ class VoiceAnnouncerManager(private val context: Context) {
                 AnnounceMode.DETAILED -> if (sender.isNotBlank() && app.isNotBlank()) {
                     "$amountText ರೂಪಾಯಿ $sender ನಿಂದ $app ಮೂಲಕ ಬಂದಿತು"
                 } else if (sender.isNotBlank()) {
-                    "$amountText ರೂಪಾಯಿ $sender నుండి ಬಂದಿತು"
+                    "$amountText ರೂಪಾಯಿ $sender ನಿಂದ ಬಂದಿತು"
                 } else {
                     "$amountText ರೂಪಾಯಿ ಬಂದಿತು"
                 }
@@ -304,7 +335,7 @@ class VoiceAnnouncerManager(private val context: Context) {
     }
 
     private fun formatAmount(amount: Double): String {
-        val formatted = "%.2f".format(amount)
+        val formatted = "%.2f".format(Locale.US, amount)
         // Strip trailing ".00" for whole numbers in short mode to sound natural
         return if (announceMode == AnnounceMode.SHORT && formatted.endsWith(".00")) {
             formatted.removeSuffix(".00")
@@ -315,16 +346,13 @@ class VoiceAnnouncerManager(private val context: Context) {
 
     /** Speak a preview phrase (used by settings for instant voice preview). */
     fun preview(locale: Locale) {
-        val saved = language
-        language = locale
-        val phrase = when (locale.languageTag) {
+        val phrase = when (locale.toLanguageTag()) {
             "hi-IN" -> "यह एक आवाज पूर्वावलोकन है। साउंडबॉक्स सही ढंग से काम कर रहा है।"
-            "ta-IN" -> "இது ஒரு குரல் předاهدة. Soundbox சரியಾಗಿ வேலை செய்கிறது."
-            "te-IN" -> "ఇది ఒక స్వరం ముందాము vorher. Soundbox సరిగ్గా పనిచేస్తోంది."
+            "ta-IN" -> "இது ஒரு குரல் முன்னோட்டம். சவுண்ட்பாக்ஸ் சரியாக வேலை செய்கிறது."
+            "te-IN" -> "ఇది ఒక వాయిస్ ప్రివ్యూ. సౌండ్‌బాక్స్ సరిగ్గా పనిచేస్తోంది."
             else -> "This is a voice preview. Soundbox is working correctly."
         }
-        speak(phrase)
-        language = saved
+        speak(phrase, overrideLocale = locale)
     }
 
     fun isReady(): Boolean = ttsReady

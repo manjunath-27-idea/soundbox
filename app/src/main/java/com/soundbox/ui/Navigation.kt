@@ -1,18 +1,20 @@
 package com.soundbox.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.ComposableScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.navDeepLink
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navDeepLink
 import com.soundbox.service.UpiNotificationListenerService
+import com.soundbox.ui.history.HistoryScreen
+import com.soundbox.ui.home.HomeScreen
+import com.soundbox.ui.onboarding.OnboardingScreen
+import com.soundbox.ui.settings.SettingsScreen
 
-sealed object Screen {
+object Screen {
     object Onboarding { const val route = "onboarding" }
     object Home { const val route = "home" }
     object History { const val route = "history" }

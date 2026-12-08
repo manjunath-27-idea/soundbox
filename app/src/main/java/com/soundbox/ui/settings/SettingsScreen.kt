@@ -1,10 +1,40 @@
 package com.soundbox.ui.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -13,27 +43,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import com.soundbox.R
 import com.soundbox.di.ServiceLocator
-import com.soundbox.prefs.SettingsStore
-import com.soundbox.ui.Navigation.Screen
-import com.soundbox.ui.theme.*
 import com.soundbox.ui.viewmodel.SettingsViewModel
-import com.soundbox.utils.VoiceAnnouncerManager
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(navController: androidx.navigation.NavHostController) {
+fun SettingsScreen(navController: NavHostController) {
     val viewModel: SettingsViewModel = viewModel()
     val voice = ServiceLocator.voiceAnnouncer
 
     // Local UI state bound to the settings store for slider/toggle editing.
-    var languageName by remember { mutableStateOf(viewModel.supportedLanguages.first { it.tag == viewModel.language }.name) }
+    var languageName by remember {
+        mutableStateOf(
+            viewModel.supportedLanguages.firstOrNull { it.tag == viewModel.language }?.name
+                ?: viewModel.supportedLanguages.first().name
+        )
+    }
     var announceShort by remember { mutableStateOf(viewModel.announceModeShort) }
     var volumeBoost by remember { mutableStateOf(viewModel.volumeBoostEnabled) }
-    var volumePercent by remember { mutableStateOf(viewModel.volumePercent) }
-    var speechRate by remember { mutableStateOf(viewModel.speechRate) }
-    var pitch by remember { mutableStateOf(viewModel.pitch) }
+    var volumePercent by remember { mutableFloatStateOf(viewModel.volumePercent) }
+    var speechRate by remember { mutableFloatStateOf(viewModel.speechRate) }
+    var pitch by remember { mutableFloatStateOf(viewModel.pitch) }
     var preAlertChime by remember { mutableStateOf(viewModel.preAlertChime) }
     var keepAwake by remember { mutableStateOf(viewModel.keepScreenAwake) }
     var themeDark by remember { mutableStateOf(viewModel.themeDark) }
@@ -43,6 +76,7 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -51,6 +85,13 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(onClick = { navController.popBackStack() }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
             Text(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -71,11 +112,11 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
                     readOnly = true,
                     label = { Text(stringResource(R.string.pref_language)) },
                     trailingIcon = {
-                        IconButton(onClick = { languageMenuOpen = true }) {
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                        }
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth()
                 )
                 ExposedDropdownMenu(
                     expanded = languageMenuOpen,
@@ -99,17 +140,31 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
 
         // ---------- Announcement mode ----------
         SettingSection(title = stringResource(R.string.pref_announce_mode)) {
-            Text(stringResource(R.string.pref_announce_mode_desc),
+            Text(
+                text = stringResource(R.string.pref_announce_mode_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SegmentedButton(
-                selectedIndex = if (announceShort) 0 else 1,
-                onValueChange = { announceShort = it; viewModel.announceModeShort = it == 0 }
-            ) {
-                SegmentedButtonItem(value = 0) {
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = announceShort,
+                    onClick = {
+                        announceShort = true
+                        viewModel.announceModeShort = true
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                ) {
                     Text(stringResource(R.string.mode_short))
                 }
-                SegmentedButtonItem(value = 1) {
+                SegmentedButton(
+                    selected = !announceShort,
+                    onClick = {
+                        announceShort = false
+                        viewModel.announceModeShort = false
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                ) {
                     Text(stringResource(R.string.mode_detailed))
                 }
             }
@@ -117,23 +172,28 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
 
         // ---------- Volume ----------
         SettingSection(title = stringResource(R.string.pref_volume)) {
-            Text(stringResource(R.string.pref_volume_desc),
+            Text(
+                text = stringResource(R.string.pref_volume_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
                     checked = volumeBoost,
                     onCheckedChange = { volumeBoost = it; viewModel.volumeBoostEnabled = it }
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text("${(viewModel.volumePercent * 100).toInt()}%",
+                Text(
+                    text = "${(volumePercent * 100).toInt()}%",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.weight(1f))
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(12.dp))
                 Slider(
                     value = volumePercent,
                     onValueChange = { volumePercent = it; viewModel.volumePercent = it },
-                    valueRange = 0f..1f
+                    valueRange = 0f..1f,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -141,13 +201,17 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
         // ---------- Speech rate ----------
         SettingSection(title = stringResource(R.string.pref_speech_rate)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${(viewModel.speechRate * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "${(speechRate * 100).toInt()}%",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(12.dp))
                 Slider(
                     value = speechRate,
                     onValueChange = { speechRate = it; viewModel.speechRate = it },
-                    valueRange = 0.75f..1.5f
+                    valueRange = 0.75f..1.5f,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -155,13 +219,17 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
         // ---------- Pitch ----------
         SettingSection(title = stringResource(R.string.pref_pitch)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${(viewModel.pitch * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "${(pitch * 100).toInt()}%",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(12.dp))
                 Slider(
                     value = pitch,
                     onValueChange = { pitch = it; viewModel.pitch = it },
-                    valueRange = 0.5f..2.0f
+                    valueRange = 0.5f..2.0f,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -174,12 +242,14 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
                 checked = preAlertChime,
                 onCheckedChange = { preAlertChime = it; viewModel.preAlertChime = it }
             )
+            Spacer(modifier = Modifier.height(8.dp))
             ToggleRow(
                 label = stringResource(R.string.pref_keep_awake),
                 description = stringResource(R.string.pref_keep_awake_desc) + " (applies on next launch)",
                 checked = keepAwake,
                 onCheckedChange = { keepAwake = it; viewModel.keepScreenAwake = it }
             )
+            Spacer(modifier = Modifier.height(8.dp))
             ToggleRow(
                 label = if (themeDark) stringResource(R.string.theme_dark) else stringResource(R.string.theme_light),
                 description = "Applies on next launch",
@@ -191,8 +261,11 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
         // ---------- Voice preview ----------
         SectionRow {
             Button(
-                onClick = { voice.preview(Locale.forLanguageTag(viewModel.language)) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                onClick = { viewModel.previewVoice(viewModel.language) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             ) {
                 Text(stringResource(R.string.btn_voice_preview))
             }
@@ -200,13 +273,16 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
 
         // ---------- Supported UPI apps ----------
         SettingSection(title = stringResource(R.string.pref_upi_apps)) {
-            Text(stringResource(R.string.pref_upi_apps_desc),
+            Text(
+                text = stringResource(R.string.pref_upi_apps_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             viewModel.upiApps.forEach { app ->
                 var enabled by remember(app.packageName) { mutableStateOf(viewModel.isUpiEnabled(app.packageName)) }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -222,11 +298,11 @@ fun SettingsScreen(navController: androidx.navigation.NavHostController) {
                             viewModel.setUpiEnabled(app.packageName, it)
                         },
                         colors = SwitchDefaults.colors(
-                            uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                            uncheckedTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
                         )
                     )
                 }
-                Divider(modifier = Modifier.fillMaxWidth())
+                HorizontalDivider(modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -264,18 +340,24 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface)
-            Text(text = description, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Spacer(modifier = Modifier.width(12.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedColor = MaterialTheme.colorScheme.primary,
-                uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
             )
         )
     }

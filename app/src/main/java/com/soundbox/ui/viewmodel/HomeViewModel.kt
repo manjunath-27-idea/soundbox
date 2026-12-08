@@ -1,27 +1,27 @@
 package com.soundbox.ui.viewmodel
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.soundbox.di.ServiceLocator
 import com.soundbox.data.local.PaymentEntity
+import com.soundbox.data.local.PaymentRepository
+import com.soundbox.di.ServiceLocator
 import com.soundbox.prefs.SettingsStore
-import com.soundbox.utils.PaymentNotificationParser
+import com.soundbox.utils.ParsedPayment
 import com.soundbox.utils.VoiceAnnouncerManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sharing.SharingStarted
 import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val repo: PaymentRepository = ServiceLocator.repository
-
-    private val context: Context = application.applicationContext
 
     private val now = System.currentTimeMillis()
     private val todayStart = startOfDay(now)
@@ -38,15 +38,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val weekTotal: StateFlow<Double> =
-        repo.totalAmountInRange(weekStart, now)
+        repo.totalAmountInRange(weekStart, Long.MAX_VALUE)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val monthTotal: StateFlow<Double> =
-        repo.totalAmountInRange(monthStart, now)
+        repo.totalAmountInRange(monthStart, Long.MAX_VALUE)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val recentPayments: StateFlow<List<PaymentEntity>> =
-        repo.paymentsInRange(0, now)
+        repo.paymentsInRange(0L, Long.MAX_VALUE)
             .map { list -> list.take(20) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -86,13 +86,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun replayLast() {
         viewModelScope.launch {
-            val list = repo.paymentsInRange(0, System.currentTimeMillis()).first()
+            val list = repo.paymentsInRange(0L, Long.MAX_VALUE).first()
             val last = list.firstOrNull() ?: return@launch
             val voice = ServiceLocator.voiceAnnouncer
             voice.language = Locale.forLanguageTag(SettingsStore.language)
             voice.announceMode = if (SettingsStore.announceModeShort) VoiceAnnouncerManager.AnnounceMode.SHORT
             else VoiceAnnouncerManager.AnnounceMode.DETAILED
-            val parsed = com.soundbox.utils.ParsedPayment(
+            val parsed = ParsedPayment(
                 amount = last.amount,
                 senderName = last.senderName,
                 rawText = last.rawNotificationText,

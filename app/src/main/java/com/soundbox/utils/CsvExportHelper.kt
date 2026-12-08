@@ -1,8 +1,8 @@
 package com.soundbox.utils
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import androidx.core.content.FileProvider
 import com.soundbox.data.local.PaymentEntity
 import java.io.File
@@ -14,9 +14,9 @@ object CsvExportHelper {
     private const val AUTHORITY = "com.soundbox.app.fileprovider"
 
     fun export(payments: List<PaymentEntity>, context: Context): Uri {
-        val dir = context.getExternalCacheDir()
+        val dir = context.cacheDir
         val file = File(dir, "soundbox_history_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())}.csv")
-        file.parentFile.mkdirs()
+        file.parentFile?.mkdirs()
 
         file.bufferedWriter().use { out ->
             out.write("Date,Time,Amount (INR),UPI App,Sender,Raw Notification Text,Simulated\n")

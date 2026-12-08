@@ -35,7 +35,7 @@
     <string name="recent_payments">Recent Payments</string>
     <string name="no_payments_yet">No payments received yet</string>
     <string name="test_alert_simulated">Simulated ₹100 payment from PhonePe</string>
-    <string name="replay_last_playing">Replaying last payment&hellip;</string>
+    <string name="replay_last_playing">Replaying last payment…</string>
     <string name="replay_none">No payment to replay yet</string>
 
     <!-- History -->
@@ -44,9 +44,9 @@
     <string name="filter_7d">7 Days</string>
     <string name="filter_30d">30 Days</string>
     <string name="filter_all">All</string>
-    <string name="hint_search_sender_amount">Search sender or amount&hellip;</string>
+    <string name="hint_search_sender_amount">Search sender or amount…</string>
     <string name="btn_export_csv">Export CSV</string>
-    <string name="exporting_csv">Exporting history&hellip;</string>
+    <string name="exporting_csv">Exporting history…</string>
     <string name="csv_exported">History exported to Downloads</string>
     <string name="csv_export_failed">CSV export failed</string>
     <string name="disclaimer_footer">Totals reflect recorded device notifications only, not your bank passbook.</string>

@@ -155,12 +155,12 @@ object PaymentNotificationParser {
 
         // 5. Extract amount
         val amountMatch = AMOUNT_REGEX.find(fullText) ?: return null
-        val amountString = amountMatch.groupValues[1].remove(",")
+        val amountString = amountMatch.groupValues[1].replace(",", "")
         val amount = amountString.toDoubleOrNull() ?: return null
 
         // 6. Optionally extract sender name
         val senderMatch = SENDER_REGEX.find(fullText)
-        val senderName = senderMatch?.groupValues?.get(1)?.trim().takeIf { it.isNotBlank() }
+        val senderName = senderMatch?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
 
         return ParsedPayment(
             amount = amount,

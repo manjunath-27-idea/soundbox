@@ -5,17 +5,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import com.soundbox.prefs.SettingsStore
 
 val DarkSoundboxScheme = darkColorScheme(
     background = DarkBackground,
+    onBackground = DarkTextPrimary,
     surface = DarkSurface,
+    onSurface = DarkTextOnSurface,
+    onSurfaceVariant = DarkTextSecondary,
     surfaceContainer = DarkCard,
     surfaceContainerHigh = DarkCardElevated,
     surfaceContainerHighest = DarkCardElevated,
+    outlineVariant = DarkDivider,
     primary = Emerald,
     onPrimary = Color.White,
     primaryContainer = EmeraldContainer,
@@ -30,17 +31,19 @@ val DarkSoundboxScheme = darkColorScheme(
     error = ErrorRed,
     onError = Color.White,
     inverseSurface = Color(0xFFE4E7EB),
-    inverseOnSurface = Color(0xFF090A0F),
-    surfaceDisabled = Color(0xFF1F2430),
-    onSurfaceDisabled = Color(0xFF5B6270)
+    inverseOnSurface = Color(0xFF090A0F)
 )
 
 val LightSoundboxScheme = lightColorScheme(
     background = LightBackground,
+    onBackground = LightTextPrimary,
     surface = LightCard,
+    onSurface = LightTextPrimary,
+    onSurfaceVariant = LightTextSecondary,
     surfaceContainer = Color(0xFFF1F5F9),
     surfaceContainerHigh = Color(0xFFE2E8F0),
     surfaceContainerHighest = Color(0xFFCBD5E1),
+    outlineVariant = LightDivider,
     primary = Emerald,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFD1FAE5),
@@ -55,9 +58,7 @@ val LightSoundboxScheme = lightColorScheme(
     error = ErrorRed,
     onError = Color.White,
     inverseSurface = Color(0xFF0F172A),
-    inverseOnSurface = Color(0xFFFAFAFA),
-    surfaceDisabled = Color(0xFFF1F5F9),
-    onSurfaceDisabled = Color(0xFF94A3B8)
+    inverseOnSurface = Color(0xFFFAFAFA)
 )
 
 @Composable
@@ -71,11 +72,7 @@ fun SoundboxTheme(
         typography = SoundboxTypography,
         content = content
     )
-    SideEffect {
-        // Keep the status bar translucent / content-edge-to-edge on dark theme.
-    }
 }
 
 @Composable
-fun soundboxBackgroundColor() =
-    if (MaterialTheme.colorScheme.isDark) DarkBackground else LightBackground
+fun soundboxBackgroundColor(): Color = MaterialTheme.colorScheme.background

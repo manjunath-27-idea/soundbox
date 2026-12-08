@@ -4,16 +4,19 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import com.soundbox.R
-import com.soundbox.di.ServiceLocator
 import com.soundbox.data.local.PaymentEntity
+import com.soundbox.di.ServiceLocator
 import com.soundbox.prefs.SettingsStore
 import com.soundbox.ui.MainActivity
 import com.soundbox.utils.NotificationDedupCache
@@ -24,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
-import java.util.concurrent.TimeUnit
+import java.util.Locale
 
 /**
  * NotificationListenerService that passively reads incoming UPI push notifications,
@@ -40,6 +43,8 @@ class UpiNotificationListenerService : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
+        SettingsStore.init(applicationContext)
+        ServiceLocator.init(applicationContext)
         voice = ServiceLocator.voiceAnnouncer
         settings = SettingsStore
         applySettingsToVoice()
@@ -48,7 +53,7 @@ class UpiNotificationListenerService : NotificationListenerService() {
 
     override fun onDestroy() {
         super.onDestroy()
-        stopForeground(true)
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
 
     override fun onBind(intent: Intent): IBinder? {
@@ -83,15 +88,8 @@ class UpiNotificationListenerService : NotificationListenerService() {
         }
 
         // Announce via TTS (chime + focus + volume boost handled inside).
+        applySettingsToVoice()
         val phrase = voice.buildPhrase(parsed)
-        voice.language = Locale.forLanguageTag(settings.language)
-        voice.announceMode = if (settings.announceModeShort) VoiceAnnouncerManager.AnnounceMode.SHORT
-        else VoiceAnnouncerManager.AnnounceMode.DETAILED
-        voice.speechRate = settings.speechRate
-        voice.pitch = settings.pitch
-        voice.volumeBoostEnabled = settings.volumeBoostEnabled
-        voice.soundboxVolumePercent = settings.volumePercent
-        voice.preAlertChime = settings.preAlertChime
         voice.speak(phrase)
     }
 
@@ -106,10 +104,6 @@ class UpiNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
-    }
-
-    override fun onBlockingStatusChanged(blocked: Boolean) {
-        super.onBlockingStatusChanged(blocked)
     }
 
     private fun applySettingsToVoice() {
@@ -133,8 +127,8 @@ class UpiNotificationListenerService : NotificationListenerService() {
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Keeps Soundbox voice announcements active in the background"
-                enableLights = false
-                enableVibration = false
+                enableLights(false)
+                enableVibration(false)
             }
             manager.createNotificationChannel(channel)
         }
@@ -144,7 +138,7 @@ class UpiNotificationListenerService : NotificationListenerService() {
         }
         val pending = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
 
-        val notification = Notification.Builder(this, channelId)
+        val notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle(getString(R.string.home_soundbox_active))
             .setContentText("Tap to open Soundbox dashboard")
             .setSmallIcon(R.drawable.ic_soundbox_foreground)
@@ -155,9 +149,7 @@ class UpiNotificationListenerService : NotificationListenerService() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // Android 14+: specialUse foreground service type.
-            startForeground(1, notification, Service.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(1, notification)
+            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(1, notification)
         }
@@ -166,14 +158,8 @@ class UpiNotificationListenerService : NotificationListenerService() {
     companion object {
         /** Returns true if the notification listener is enabled for this package. */
         fun isListenerEnabled(context: Context): Boolean {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                manager.getEnabledListenerPackages()
-            } else {
-                // Fallback for pre-N: not reliably checkable; assume not enabled.
-                emptySet<String>()
-            }
-            return enabled.contains(context.packageName)
+            return NotificationManagerCompat.getEnabledListenerPackages(context)
+                .contains(context.packageName)
         }
 
         fun openNotificationListenerSettings(context: Context) {
